@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.models.api_key import ProjectAPIKey
 from app.repositories.api_key_repository import ProjectAPIKeyRepository
 from app.repositories.project_repository import ProjectRepository
+from app.repositories.field_repository import ProjectFieldRepository
 from app.schemas.api_key import APIKeyGenerated
 
 
@@ -23,12 +24,17 @@ class InvalidAPIKeyError(Exception):
     pass
 
 
+class NoFieldsSelectedError(Exception):
+    pass
+
+
 class APIKeyService:
 
     def __init__(self, db: Session):
         self.db = db
         self.api_key_repository = ProjectAPIKeyRepository(db)
         self.project_repository = ProjectRepository(db)
+        self.field_repository = ProjectFieldRepository(db)
 
     # Generate a secure 256-bit project API key
     def generate_key(self, project_id: int, user_id: int) -> APIKeyGenerated:
@@ -41,7 +47,17 @@ class APIKeyService:
             if not project:
                 raise ProjectNotFoundError("Project not found")
 
-            # Generate the original key and its SHA-256 hash
+            # Ensure at least one field is selected
+            selected_fields = self.field_repository.get_all_by_project(
+                project_id
+            )
+
+            if not selected_fields:
+                raise NoFieldsSelectedError(
+                    "Select at least one field before generating an API key"
+                )
+
+            # Generate original key and SHA-256 hash
             raw_key = secrets.token_urlsafe(32)
             key_hash = hashlib.sha256(raw_key.encode()).hexdigest()
 
@@ -64,7 +80,7 @@ class APIKeyService:
             self.db.commit()
             self.db.refresh(existing_key)
 
-            # Return the original key only once
+            # Return original key only once
             return APIKeyGenerated(
                 project_id=project_id,
                 api_key=raw_key,

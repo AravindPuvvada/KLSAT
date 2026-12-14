@@ -5,11 +5,14 @@ from sqlalchemy.orm import Session
 from app.db.session import get_db
 from app.models.user import User
 from app.schemas.api_key import APIKeyGenerated
+
 from app.services.api_key_service import (
     APIKeyService,
     ProjectNotFoundError,
-    APIKeyNotFoundError
+    APIKeyNotFoundError,
+    NoFieldsSelectedError
 )
+
 from app.api.dependencies import get_current_user
 
 
@@ -35,6 +38,9 @@ def generate_api_key(
 
     except ProjectNotFoundError as exc:
         raise HTTPException(404, str(exc)) from exc
+
+    except NoFieldsSelectedError as exc:
+        raise HTTPException(409, str(exc)) from exc
 
 
 # Revoke a project's API key
